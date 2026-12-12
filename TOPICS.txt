@@ -1,0 +1,8 @@
+browser-game
+game
+html5-canvas
+javascript
+mini-games
+party-game
+retro-game
+skill-game

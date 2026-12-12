@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Red Cyan Ringmaster</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <section id="screen-title" class="screen">
+    <div class="title-block">
+      <div class="title-kicker">FIVE-ACT CIRCUS</div>
+      <h1><span class="red">RED</span> <span class="cyan">CYAN</span> RINGMASTER</h1>
+      <p class="title-tag">A night at the big top — juggle, bounce, swing, balance. Earn the crowd's gold.</p>
+      <div class="title-buttons">
+        <button id="btnNew" class="btn primary">RAISE THE CURTAIN</button>
+      </div>
+      <div class="title-foot">Runs in your browser</div>
+    </div>
+  </section>
+
+  <section id="screen-briefing" class="screen">
+    <div class="panel narrow">
+      <h2>THE SHOW</h2>
+      <p>Four acts. One audience. SPACE / arrows drive every act.</p>
+      <ul class="brief-list">
+        <li><b>JUGGLING</b> — SPACE to catch &amp; toss; don't drop the balls</li>
+        <li><b>TRAMPOLINE</b> — hold SPACE to charge, release in the green band</li>
+        <li><b>ROPE SWING</b> — hold SPACE to pump, release to fly to the target</li>
+        <li><b>SEAL BALANCE</b> — ← → counter the pushes; don't fall</li>
+      </ul>
+      <button id="btnBegin" class="btn primary">CURTAIN UP</button>
+    </div>
+  </section>
+
+  <section id="screen-play" class="screen">
+    <header id="hud">
+      <div class="hud-left"><span id="scoreText">SCORE 0</span><span id="curText"></span></div>
+      <div class="hud-mid"><span id="actText"></span></div>
+      <div class="hud-right"><button id="muteBtn" class="btn small">SOUND</button></div>
+    </header>
+    <div id="stage"><canvas id="scene" width="960" height="540"></canvas></div>
+    <footer class="hint">SPACE = act input · ← → = seal balance · M mute</footer>
+  </section>
+
+  <section id="screen-end" class="screen">
+    <div class="panel narrow">
+      <h2 id="endTitle">SHOW COMPLETE</h2>
+      <p id="endText"></p>
+      <p id="endStats" class="dim"></p>
+      <div class="title-buttons">
+        <button id="btnAgain" class="btn primary">ENCORE</button>
+        <button id="btnTitle2" class="btn">TITLE</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/render.js"></script>
+<script src="js/game.js"></script>
+<a id="source-link" href="https://github.com/Abhisheksinha1506/red-cyan-ringmaster" target="_blank" rel="noopener" style="position:fixed;right:6px;bottom:4px;z-index:9999;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:4px;text-decoration:none;opacity:.6">Source on GitHub</a>
+</body>
+</html>
