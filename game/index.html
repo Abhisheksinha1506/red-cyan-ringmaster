@@ -7,15 +7,16 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+<canvas id="scene"></canvas>
 <div id="app">
 
   <section id="screen-title" class="screen">
     <div class="title-block">
-      <div class="title-kicker">FIVE-ACT CIRCUS</div>
-      <h1><span class="red">RED</span> <span class="cyan">CYAN</span> RINGMASTER</h1>
-      <p class="title-tag">A night at the big top — juggle, bounce, swing, balance. Earn the crowd's gold.</p>
+      <div class="title-kicker">A four-act circus</div>
+      <h1><span class="red">Red</span> <span class="cyan">Cyan</span> Ringmaster</h1>
+      <p class="title-tag">A night at the big top. Juggle, bounce, swing and balance for the crowd's gold.</p>
       <div class="title-buttons">
-        <button id="btnNew" class="btn primary">RAISE THE CURTAIN</button>
+        <button id="btnNew" class="btn primary">Raise the curtain</button>
       </div>
       <div class="title-foot">Runs in your browser</div>
     </div>
@@ -23,43 +24,43 @@
 
   <section id="screen-briefing" class="screen">
     <div class="panel narrow">
-      <h2>THE SHOW</h2>
-      <p>Four acts. One audience. SPACE / arrows drive every act.</p>
+      <h2>The show</h2>
+      <p>Four acts. One audience. Space and the arrow keys drive every act.</p>
       <ul class="brief-list">
-        <li><b>JUGGLING</b> — SPACE to catch &amp; toss; don't drop the balls</li>
-        <li><b>TRAMPOLINE</b> — hold SPACE to charge, release in the green band</li>
-        <li><b>ROPE SWING</b> — hold SPACE to pump, release to fly to the target</li>
-        <li><b>SEAL BALANCE</b> — ← → counter the pushes; don't fall</li>
+        <li><b>Juggling:</b> Space to catch and toss. Don't drop the balls</li>
+        <li><b>Trampoline:</b> hold Space to charge, let go in the green box</li>
+        <li><b>Rope swing:</b> hold Space to swing, let go to fly to the flag</li>
+        <li><b>Seal balance:</b> left and right arrows. Don't let it fall</li>
       </ul>
-      <button id="btnBegin" class="btn primary">CURTAIN UP</button>
+      <button id="btnBegin" class="btn primary">Curtain up</button>
     </div>
   </section>
 
   <section id="screen-play" class="screen">
     <header id="hud">
-      <div class="hud-left"><span id="scoreText">SCORE 0</span><span id="curText"></span></div>
+      <div class="hud-left"><span id="scoreText">Score 0</span></div>
       <div class="hud-mid"><span id="actText"></span></div>
-      <div class="hud-right"><button id="muteBtn" class="btn small">SOUND</button></div>
+      <div class="hud-right"><button id="muteBtn" class="btn small">Sound on</button></div>
     </header>
-    <div id="stage"><canvas id="scene" width="960" height="540"></canvas></div>
-    <footer class="hint">SPACE = act input · ← → = seal balance · M mute</footer>
   </section>
 
   <section id="screen-end" class="screen">
     <div class="panel narrow">
-      <h2 id="endTitle">SHOW COMPLETE</h2>
+      <h2 id="endTitle">Show complete</h2>
       <p id="endText"></p>
       <p id="endStats" class="dim"></p>
       <div class="title-buttons">
-        <button id="btnAgain" class="btn primary">ENCORE</button>
-        <button id="btnTitle2" class="btn">TITLE</button>
+        <button id="btnAgain" class="btn primary">Encore</button>
+        <button id="btnTitle2" class="btn">Title</button>
       </div>
     </div>
   </section>
 
 </div>
-<script src="js/fx.js"></script><script src="js/data.js"></script>
+<script src="js/data.js"></script>
 <script src="js/sim.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/cast.js"></script>
 <script src="js/render.js"></script>
 <script src="js/game.js"></script>
 <a id="source-link" href="https://github.com/Abhisheksinha1506/red-cyan-ringmaster" target="_blank" rel="noopener" style="position:fixed;right:6px;bottom:4px;z-index:9999;font:11px/1.4 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:4px;text-decoration:none;opacity:.6">Source on GitHub</a>

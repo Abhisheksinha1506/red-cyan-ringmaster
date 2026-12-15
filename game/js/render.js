@@ -1,331 +1,95 @@
 /* render.js — Canvas renderer for the circus show.
-   Red-and-cyan big top: spotlight cones, ring-bulb marquee, detailed
-   props per act — juggling pins, trampoline + power band, rope
-   pendulum flight, seal balance on a tilting platform. Show HUD. */
+   Night-time big top lit by one red and one cyan spotlight. Each act has its
+   own set: juggling ring, trampoline, rope swing and seal stand. */
 (function (root) {
   "use strict";
 
-  const FX = (typeof window !== "undefined" ? window.FX : require("./fx.js"));
+  const D = root.GF_DATA, VW = 960, VH = 540, CX = VW / 2, FLOOR = 452, INK = "#160a22";
+  const FONT = "'Arial Rounded MT Bold','Trebuchet MS',sans-serif";
+  const RED = "#ff4a56", CYAN = "#3ae0ec", GOLD = "#ffd45a";
+  const NAMES = { juggle: "Juggling", tramp: "Trampoline", rope: "Rope swing", seal: "Seal balance" };
+  const MASTER = { skin: "#ffd0a4", hair: "#3a1c20", hat: "top", hatColor: "#2c1a3a", top: "#e2323f", pants: "#f4ecdc", shoes: "#241428", trim: GOLD, gloves: "#fff", tails: true, moustache: true };
+  const ACROBAT = { skin: "#e8a878", hair: "#2c1a3a", style: "bun", hat: "feather", hatColor: GOLD, top: "#1cb8c8", pants: "#1cb8c8", shoes: "#fff", trim: GOLD, star: true, seed: 1 };
+  const CLOWN = { skin: "#ffe0c8", hair: "#ff8a2a", style: "clown", hat: "cone", hatColor: "#3a8af0", top: "#f2c22c", pants: "#e2323f", shoes: "#3a8af0", trim: RED, gloves: "#fff", seed: 2 };
+  const say = (c, str, x, y, o) => FX.text(c, str, x, y, Object.assign({ font: FONT, line: INK, width: 5 }, o));
+  let seen = null, act = null, born = 0, M = {};
 
-  function render(ctx, s, view, t) {
-    const D = root.GF_DATA, C = D.colors;
-    const W = view.w, H = view.h;
+  // ---------- tent ----------
+  function tent(g, w, h) {
+    const n = 22, top = -30;
+    for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n; FX.poly(g, [w / 2 + (a - 0.5) * 120, top, w / 2 + (b - 0.5) * 120, top, w * (b * 1.5 - 0.25), 226, w * (b * 1.5 - 0.25), h, w * (a * 1.5 - 0.25), h, w * (a * 1.5 - 0.25), 226]); g.fillStyle = i % 2 ? "#43215c" : "#2a1544"; g.fill(); }
+    g.fillStyle = FX.fade(g, 0, 0, 0, h, ["rgba(10,4,26,.55)", "rgba(10,4,26,0)", "rgba(10,4,26,.5)"]); g.fillRect(0, 0, w, h);
+    for (let i = 0; i < w / 60 + 1; i++) { g.beginPath(); g.moveTo(i * 60, 214); g.quadraticCurveTo(i * 60 + 30, 258, i * 60 + 60, 214); g.closePath(); FX.ink(g, i % 2 ? "#c22c48" : "#1c94a8", 3, INK); g.strokeStyle = GOLD; g.lineWidth = 3; g.beginPath(); g.moveTo(i * 60 + 3, 219); g.quadraticCurveTo(i * 60 + 30, 254, i * 60 + 57, 219); g.stroke(); }
+    g.fillStyle = INK; g.fillRect(0, 208, w, 9);
+  }
+  function crowd(ctx, v, joy) { for (let r = 0; r < 3; r++) for (let i = 0; i < v.w / 44 + 1; i++) { const n = i * 3 + r * 71, x = v.x + i * 44 + (r % 2) * 22, y = 304 + r * 30 - Math.max(0, Math.sin(v.t * (5 + FX.rnd(n) * 3) + n)) * (2 + joy * 13), c = ["#3a2458", "#4a2c68", "#5c387c"][r]; ctx.fillStyle = c; FX.box(ctx, x - 16, y + 10, 32, 50, 12); ctx.fill(); FX.disc(ctx, x, y, 12); ctx.fill(); if (FX.rnd(n + 4) > 0.6) { FX.poly(ctx, [x - 9, y - 8, x, y - 26, x + 9, y - 8]); ctx.fill(); } if (joy > 0.3 && FX.rnd(n + 9) > 0.55) { ctx.strokeStyle = c; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x - 12, y + 16); ctx.lineTo(x - 20, y - 12); ctx.moveTo(x + 12, y + 16); ctx.lineTo(x + 20, y - 12); ctx.stroke(); } ctx.fillStyle = r % 2 ? "rgba(58,224,236,.2)" : "rgba(255,74,86,.2)"; FX.disc(ctx, x + (r % 2 ? 4 : -4), y - 4, 5, 4); ctx.fill(); } }
+  function beam(ctx, x0, x1, c, y) { ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = FX.fade(ctx, 0, -30, 0, FLOOR, [c + "70", c + "18"]); FX.poly(ctx, [x0 - 12, -40, x0 + 12, -40, x1 + 130, y, x1 - 130, y]); ctx.fill(); ctx.fillStyle = c + "3c"; FX.disc(ctx, x1, y, 150, 26); ctx.fill(); ctx.restore(); }
+  function stage(ctx, v, focus, joy) {
+    const L = v.x - 20, w = v.w + 40, t = v.t;
+    ctx.fillStyle = "#1c0e30"; ctx.fillRect(L, v.y - 20, w, v.h + 40); const th = VH - Math.min(0, v.y) + 20; ctx.drawImage(FX.layer("tent", w, th, tent), L, Math.min(0, v.y), w, th); if (v.y < 0) { ctx.fillStyle = "#1c0e30"; ctx.fillRect(L, v.y - 20, w, 20); }
+    for (let i = 0; i < w / 46; i++) { const x = L + i * 46, y = 232 + Math.sin(i * 1.4) * 5; FX.glow(ctx, x, y, 14, i % 2 ? "#ffb0a0" : "#a0f4ff", 0.5 + Math.sin(t * 4 + i * 2) * 0.35); FX.disc(ctx, x, y, 3.4); ctx.fillStyle = "#fff8e0"; ctx.fill(); }
+    crowd(ctx, v, joy);
+    ctx.fillStyle = FX.fade(ctx, 0, 392, 0, v.y + v.h, ["#a8683e", "#d08c52", "#8a4c34"]); ctx.fillRect(L, 396, w, v.y + v.h - 376); for (let i = 0; i < 80; i++) { ctx.fillStyle = i % 2 ? "rgba(255,230,170,.22)" : "rgba(80,30,30,.2)"; FX.disc(ctx, L + FX.rnd(i) * w, 412 + FX.rnd(i + 90) * (v.y + v.h - 410), 5 + FX.rnd(i + 5) * 8, 2); ctx.fill(); }
+    for (let i = 0; i < w / 64 + 1; i++) { const x = L + i * 64; FX.box(ctx, x, 372, 62, 34, 5); FX.ink(ctx, i % 2 ? "#e4404c" : "#f6ecd8", 3, INK); ctx.fillStyle = "rgba(255,255,255,.22)"; ctx.fillRect(x + 4, 376, 54, 6); const pts = []; for (let k = 0; k < 10; k++) { const r = k % 2 ? 4 : 9, a = k / 10 * FX.TAU - Math.PI / 2; pts.push(x + 31 + Math.cos(a) * r, 391 + Math.sin(a) * r); } FX.poly(ctx, pts); ctx.fillStyle = i % 2 ? GOLD : "#1c9cae"; ctx.fill(); }
+    const sway = v.calm ? 0 : Math.sin(t * 0.7) * 24; beam(ctx, v.x + 60, focus - 22 + sway, RED, FLOOR + 6); beam(ctx, v.x + v.w - 60, focus + 22 - sway, CYAN, FLOOR + 6);
+  }
+  /** Draws something three times: a red and a cyan echo beside the solid figure. */
+  function echo(ctx, paint) { const f = FX.view.calm ? 5 : 5 + Math.sin(FX.view.t * 2) * 2; for (const [dx, c] of [[-f, RED], [f, CYAN]]) { ctx.save(); ctx.translate(dx, 0); ctx.globalAlpha = 0.5; ctx.globalCompositeOperation = "lighter"; paint(c); ctx.restore(); } paint(null); }
+  function prop(ctx, x, y, r, c, spin) { FX.disc(ctx, x, y, r); FX.ink(ctx, c, 3, INK); ctx.save(); ctx.clip(); ctx.translate(x, y); ctx.rotate(spin); ctx.fillStyle = "rgba(255,255,255,.85)"; FX.poly(ctx, [0, 0, r * 1.4, -r * 0.5, r * 1.4, r * 0.5]); ctx.fill(); FX.poly(ctx, [0, 0, -r * 1.4, -r * 0.5, -r * 1.4, r * 0.5]); ctx.fill(); ctx.restore(); FX.disc(ctx, x - r * 0.35, y - r * 0.4, r * 0.24); ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.fill(); }
+  function tip(ctx, str, c) { M.tip = [str, c || "#fff"]; } // drawn last, above the dark edges
+  function gain(x, y, str, c) { FX.emit({ x, y, vx: 0, vy: -50, life: 1.1, size: 26, color: c || GOLD, kind: "text", str }); FX.burst(14, 190, { x, y, life: 0.7, size: 4, color: c || GOLD, kind: "spark", g: 260 }); }
 
-    // ---- backdrop: midnight big top ----
-    const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#0d0716"); bg.addColorStop(0.55, C.bg); bg.addColorStop(1, "#0a0512");
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-
-    // spotlight cones (red + cyan)
-    for (const [sx, col, ph] of [[W * 0.3, "255,80,120", 0], [W * 0.7, "80,220,255", 2]]) {
-      const flick = 0.05 + 0.02 * Math.sin(t * 6 + ph);
-      const g = ctx.createLinearGradient(sx, 0, sx, H);
-      g.addColorStop(0, `rgba(${col},${flick * 2.2})`);
-      g.addColorStop(0.7, `rgba(${col},${flick * 0.4})`);
-      g.addColorStop(1, `rgba(${col},0)`);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(sx - 14, 0); ctx.lineTo(sx + 14, 0);
-      ctx.lineTo(sx + W * 0.12, H); ctx.lineTo(sx - W * 0.12, H);
-      ctx.closePath(); ctx.fill();
-    }
-
-    // ring backdrop — two neon ellipses (red/cyan theme)
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "rgba(255,80,120,0.3)";
-    ctx.beginPath(); ctx.ellipse(W / 2, H * 0.94, W * 0.44, H * 0.1, 0, Math.PI, 0); ctx.stroke();
-    ctx.strokeStyle = "rgba(80,220,255,0.3)";
-    ctx.beginPath(); ctx.ellipse(W / 2, H * 0.95, W * 0.4, H * 0.09, 0, Math.PI, 0); ctx.stroke();
-    // ring rope bulbs
-    for (let i = 0; i < 16; i++) {
-      const a = Math.PI + (i + 0.5) / 16 * Math.PI;
-      const bx = W / 2 + Math.cos(a) * W * 0.42, by = H * 0.94 + Math.sin(a) * H * 0.085;
-      const on = Math.sin(t * 4 + i) > 0;
-      ctx.fillStyle = on ? (i % 2 ? "#ff5078" : "#50dcff") : "rgba(255,255,255,0.15)";
-      ctx.beginPath(); ctx.arc(bx, by, 3, 0, 7); ctx.fill();
-    }
-    // ground
-    ctx.fillStyle = "#1a0f24"; ctx.fillRect(0, H * 0.86, W, H * 0.14);
-    ctx.fillStyle = "rgba(232,201,106,0.12)";
-    ctx.beginPath(); ctx.ellipse(W / 2, H * 0.88, W * 0.3, H * 0.05, 0, 0, 7); ctx.fill();
-
-    if (!s.act) { drawShowCard(ctx, s, view, t); FX.vignette(ctx, W, H, 0.45); return; }
-    const a = s.act;
-
-    // ---- HUD strip ----
-    ctx.fillStyle = "rgba(8,4,14,0.8)"; ctx.fillRect(0, 0, W, H * 0.1);
-    ctx.fillStyle = C.ink; ctx.font = `bold ${Math.round(H * 0.045)}px 'Trebuchet MS', sans-serif`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(a.def.name, W / 2, H * 0.032);
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(H * 0.024)}px 'Trebuchet MS', sans-serif`;
-    const hud = a.def.id === "tramp" ? `attempts ${a.attemptsLeft}/${D.tramp.attempts} · score ${Math.round(a.score)}`
-      : a.def.id === "rope" ? `attempts ${a.attemptsLeft}/${D.rope.attempts} · best ${a.best}`
-      : a.def.id === "seal" ? `hearts ${"♥".repeat(Math.max(0, a.hearts))}${"♡".repeat(Math.max(0, D.seal.hearts - a.hearts))} · score ${Math.round(a.score)}`
-      : `score ${Math.round(a.score)} · time ${Math.max(0, a.timeLeft).toFixed(0)}s`;
-    ctx.fillText(hud, W / 2, H * 0.072);
-
-    if (a.def.id === "juggle") drawJuggle(ctx, a, view, t);
-    else if (a.def.id === "tramp") drawTramp(ctx, a, view, t);
-    else if (a.def.id === "rope") drawRope(ctx, a, view, t);
-    else if (a.def.id === "seal") drawSeal(ctx, a, view, t);
-
-    // score ticker
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(H * 0.024)}px 'Trebuchet MS', sans-serif`;
-    ctx.fillText(`TOTAL ${s.totalScore}`, W / 2, H * 0.97);
-    FX.vignette(ctx, W, H, 0.45);
+  // ---------- acts ----------
+  function juggle(ctx, a, v) {
+    const J = D.juggle, base = FLOOR - 74, yOf = y => base - Math.min(6, y) / 6 * 290, catchY = yOf(1.4), t = v.t;
+    if (a.score > M.score) gain(CX, catchY - 30, `+${a.score - M.score}`); else if (a.score < M.score || a.balls.some((b, i) => b.state === "ground" && M.states && M.states[i] !== "ground")) { FX.burst(10, 120, { x: CX, y: FLOOR, life: 0.5, size: 5, color: "#e0b080", kind: "smoke" }); M.sad = 0.8; } M.states = a.balls.map(b => b.state); M.sad = Math.max(0, (M.sad || 0) - v.dt);
+    const ready = a.balls.find(b => b.state === "air" && b.v < 0 && b.y <= 1.4); ctx.strokeStyle = ready ? "#b8ff7a" : "rgba(255,255,255,.4)"; ctx.lineWidth = ready ? 5 : 3; ctx.setLineDash([12, 12]); ctx.beginPath(); ctx.moveTo(CX - 190, catchY); ctx.lineTo(CX + 190, catchY); ctx.stroke(); ctx.setLineDash([]);
+    const xs = a.balls.map(b => CX + (b.x - 0.5) * 420), reach = [0, 2].map(i => { const b = a.balls[i], near = b && b.state === "air" && b.y < 2.4; return [near ? (xs[i] - CX) / 1.15 + (i ? -9 : 9) : i ? 26 : -26, near ? -24 : 8]; });
+    FX.shadow(ctx, CX, FLOOR, 46, 8); CAST.person(ctx, CX, FLOOR, CLOWN, { t, scale: 1.15, mood: M.sad > 0 ? "worried" : ready ? "open" : "smile", hands: reach, crouch: 0.15 + Math.abs(Math.sin(t * 4)) * 0.15 });
+    a.balls.forEach((b, i) => { const x = b.state === "ground" ? xs[i] : xs[i] + Math.sin(b.y * 0.9) * 8, y = b.state === "ground" ? FLOOR - 8 : yOf(b.y), c = [RED, GOLD, CYAN][i % 3]; FX.shadow(ctx, xs[i], FLOOR + 4, 14, 3, 0.25); if (b === ready) { FX.disc(ctx, x, y, 27); ctx.strokeStyle = "#b8ff7a"; ctx.lineWidth = 4; ctx.stroke(); } if (b.state === "air" && !v.calm) for (let k = 1; k < 4; k++) { ctx.globalAlpha = 0.2 - k * 0.05; FX.disc(ctx, x, y + b.v * k * 3, 16 - k * 2); ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1; } prop(ctx, x, y, 17, c, t * 5 + i); });
+    tip(ctx, ready ? "Press Space now!" : "Press Space when a ball drops below the line", ready ? "#c8ff8a" : "#fff"); return `${Math.max(0, Math.ceil(a.timeLeft))} s left · Combo ${a.combo}`;
+  }
+  function tramp(ctx, a, v) {
+    const T = D.tramp, bed = FLOOR - 46, u = 300 / 12, yOf = y => bed - y * u, t = v.t, need = y => Math.sqrt(2 * T.gravity * y) / T.bounceV;
+    if (M.left !== undefined && a.attemptsLeft < M.left) { const p = a.score - M.score; gain(CX, bed - 90, p >= 100 ? "Perfect! +100" : p ? `+${p}` : "No points", p >= 60 ? "#b8ff7a" : GOLD); M.dip = 1; } M.left = a.attemptsLeft; if (a.phase === "flight" && M.phase === "charging") { M.dip = 1; FX.burst(10, 150, { x: CX, y: bed, life: 0.5, size: 4, color: CYAN, kind: "spark" }); } M.phase = a.phase; M.dip = (M.dip || 0) * Math.exp(-6 * v.dt);
+    const bx = CX - 130, zone = (lo, hi, c, al) => { ctx.globalAlpha = al; FX.box(ctx, bx, yOf(hi), 260, (hi - lo) * u, 8); ctx.fillStyle = c; ctx.fill(); ctx.globalAlpha = 1; }; zone(T.targetLo, T.targetHi, "#6aff9a", 0.28); zone(T.perfectLo, T.perfectHi, "#ffe86a", 0.6); ctx.strokeStyle = "#b8ffb0"; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); FX.box(ctx, bx, yOf(T.targetHi), 260, (T.targetHi - T.targetLo) * u, 8); ctx.stroke(); ctx.setLineDash([]); say(ctx, "Perfect", bx - 10, yOf((T.perfectLo + T.perfectHi) / 2), { size: 15, align: "right", color: "#ffe86a" });
+    const charge = a.phase === "charging" ? a.charge / 1.4 : 0, sag = a.phase === "flight" ? Math.sin(t * 30) * 8 * M.dip : 8 + charge * 26, feet = a.phase === "flight" ? yOf(a.y) : bed + sag;
+    FX.shadow(ctx, CX, FLOOR + 6, 170, 13, 0.3); for (const s of [-1, 1]) { ctx.strokeStyle = INK; ctx.lineWidth = 13; ctx.beginPath(); ctx.moveTo(CX + s * 140, bed); ctx.lineTo(CX + s * 120, FLOOR + 4); ctx.moveTo(CX + s * 140, bed); ctx.lineTo(CX + s * 160, FLOOR + 4); ctx.stroke(); ctx.strokeStyle = "#b8c8e0"; ctx.lineWidth = 7; ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(CX - 142, bed - 4); ctx.quadraticCurveTo(CX, bed + sag * 2, CX + 142, bed - 4); ctx.lineTo(CX + 142, bed + 4); ctx.quadraticCurveTo(CX, bed + 10 + sag * 2, CX - 142, bed + 4); ctx.closePath(); FX.ink(ctx, "#24407c", 3, INK); for (const s of [-1, 1]) { FX.box(ctx, CX + s * 146 - 30, bed - 9, 60, 17, 8); FX.ink(ctx, s < 0 ? RED : CYAN, 3, INK); }
+    const high = a.phase === "flight" ? FX.clamp(a.y / 4, 0, 1) : 0, flip = a.phase === "flight" && a.apex > 4 ? FX.clamp((a.y < a.apex && a.vy < 0 ? 1 - a.y / a.apex : 0), 0, 1) * FX.TAU : 0; const draw = c => { const look = c ? Object.assign({}, ACROBAT, { top: c, pants: c, skin: c, hair: c, trim: c, shoes: c, hatColor: c }) : ACROBAT; ctx.save(); ctx.translate(CX, feet - 55); ctx.rotate(flip); CAST.person(ctx, 0, 55, look, { t, crouch: charge * 1.3, mood: a.phase === "flight" ? "open" : charge ? "effort" : "smile", hands: a.phase === "flight" ? [[-24, -22 * high], [24, -22 * high]] : [[-20, 16 + charge * 10], [20, 16 + charge * 10]], feet: high ? [[-8 - high * 8, -high * 10], [12 + high * 6, -high * 16]] : undefined }); ctx.restore(); }; if (a.phase === "flight") echo(ctx, draw); else draw(null);
+    if (a.phase === "charging") { const w = 340, x = CX - w / 2, y = 478, at = c => x + w * Math.min(1, c / 1.4); FX.bar(ctx, x, y, w, 22, a.charge / 1.4, a.charge >= need(T.targetLo) && a.charge <= need(T.targetHi) ? ["#d0ff8a", "#4ac84a"] : ["#ffd87a", "#f08a2a"]); FX.box(ctx, at(need(T.targetLo)), y - 4, at(need(T.targetHi)) - at(need(T.targetLo)), 30, 6); ctx.strokeStyle = "#b8ff7a"; ctx.lineWidth = 4; ctx.stroke(); tip(ctx, "Let go inside the green box"); } else tip(ctx, a.phase === "flight" ? "Aim for the yellow band" : "Hold Space to charge, let go to bounce"); return `${a.attemptsLeft} of ${T.attempts} jumps left`;
+  }
+  function flag(ctx, x, y, t) { ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 92); ctx.stroke(); ctx.strokeStyle = "#f6ecd8"; ctx.lineWidth = 4; ctx.stroke(); const s = Math.sin(t * 5) * 4; ctx.beginPath(); ctx.moveTo(x + 2, y - 90); ctx.quadraticCurveTo(x + 24, y - 96 + s, x + 48, y - 74 + s); ctx.quadraticCurveTo(x + 22, y - 70 - s, x + 2, y - 56); ctx.closePath(); FX.ink(ctx, "#6ae06a", 3, INK); }
+  function rope(ctx, a, v) {
+    const R = D.rope, t = v.t, px = CX - 120, py = 66, L = 250, u = L / 6, tx = px + R.targetX * u, ground = FLOOR + 4; for (const [r, c] of [[78, "#f6ecd8"], [56, RED], [34, "#f6ecd8"], [15, GOLD]]) { FX.disc(ctx, tx, ground, r, r * 0.2); FX.ink(ctx, c, 2.5, INK); } flag(ctx, tx, ground, t);
+    FX.box(ctx, px - 90, py - 14, 180, 14, 6); FX.ink(ctx, GOLD, 3, INK); for (const s of [-1, 1]) { ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px + s * 80, py - 14); ctx.lineTo(px + s * 120, v.y - 20); ctx.stroke(); }
+    const flying = a.phase === "flight", done = a.landX !== null, swing = a.phase === "swing"; if (flying && M.phase !== "flight") { M.from = { y: py + Math.cos(a.theta) * L, py: a.py || -6 }; } if (a.phase === "next" && M.phase !== "next") { const pts = Math.max(0, Math.round(D.acts[2].par - Math.abs(a.landX - R.targetX) * R.scoreFalloff)), lx = FX.clamp(px + a.landX * u, v.x + 70, v.x + v.w - 70); gain(lx, ground - 130, `+${pts}`, pts > 150 ? "#b8ff7a" : GOLD); FX.burst(14, 150, { x: lx, y: ground, vy: -40, life: 0.7, size: 7, color: "#e0b080", kind: "smoke" }); } M.phase = a.phase;
+    const hx = px + Math.sin(a.theta) * L, hy = py + Math.cos(a.theta) * L, low = Math.abs(a.theta) < 0.35; ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 3; ctx.setLineDash([8, 10]); ctx.beginPath(); ctx.arc(px, py, L, Math.PI / 2 - 1.2, Math.PI / 2 + 1.2); ctx.stroke(); ctx.setLineDash([]); ctx.strokeStyle = low && swing ? "#b8ff7a" : "rgba(184,255,122,.4)"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(px, py, L + 6, Math.PI / 2 - 0.35, Math.PI / 2 + 0.35); ctx.stroke();
+    const ex = swing ? hx : px + Math.sin(t * 1.5) * 40, ey = swing ? hy : py + L - 4; ctx.strokeStyle = INK; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(ex, ey); ctx.stroke(); ctx.strokeStyle = "#f0d8a0"; ctx.lineWidth = 4.5; ctx.stroke(); FX.disc(ctx, ex, ey, 8); FX.ink(ctx, RED, 3, INK);
+    if (swing) { FX.shadow(ctx, hx, ground, 30, 6, 0.25); ctx.save(); ctx.translate(hx, hy); ctx.rotate(-a.theta * 0.8); ctx.translate(0, 18); const kick = FX.clamp(a.omega * 7, -14, 14); CAST.person(ctx, 0, 74, CLOWN, { t, scale: 0.86, mood: "open", hands: [[7, -32], [-7, -36]], feet: [[-6 - kick, -4], [8 - kick, -8]] }); ctx.restore(); } else if (flying) { const f = M.from, x = px + a.px * u, y = f.y + (ground - f.y) * (1 - a.py / f.py); echo(ctx, c => { const look = c ? Object.assign({}, CLOWN, { top: c, pants: c, hair: c, hatColor: c, shoes: c }) : CLOWN; ctx.save(); ctx.translate(x, y); ctx.rotate(FX.clamp(a.vx * 0.08, -1.2, 1.2)); CAST.person(ctx, 0, 48, look, { t, scale: 0.86, mood: "open", hands: [[-30, -14], [30, -20]], feet: [[-18, -8], [14, -2]] }); ctx.restore(); }); } else if (done) { const lx = FX.clamp(px + a.landX * u, v.x + 70, v.x + v.w - 70); FX.shadow(ctx, lx, ground, 34, 7); CAST.person(ctx, lx, ground, CLOWN, { t, scale: 0.86, mood: "smile", crouch: 0.5, hands: [[-26, -26], [26, -26]] }); }
+    tip(ctx, swing ? "Hold Space in the green part to swing, let go to fly" : flying ? "Fly to the flag!" : `Landed ${Math.abs((a.landX || 0) - R.targetX).toFixed(1)} m from the flag`); return `${a.attemptsLeft} of ${R.attempts} tries left · Best ${a.best}`;
+  }
+  function animal(ctx, x, y, t, tilt, sad) { // seal sitting on (x, y), nose up
+    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt); const w = Math.sin(t * 5) * 4; ctx.beginPath(); ctx.moveTo(-40, -10); ctx.quadraticCurveTo(-84, -20 + w, -92, -40 + w); ctx.quadraticCurveTo(-94, -14 + w, -84, -4 + w); ctx.quadraticCurveTo(-60, 4, -34, 2); ctx.closePath(); FX.ink(ctx, "#5a6ab8", 3, INK);
+    ctx.beginPath(); ctx.moveTo(-56, 0); ctx.quadraticCurveTo(-62, -34, -18, -52); ctx.quadraticCurveTo(0, -72, 2, -106); ctx.quadraticCurveTo(6, -142, 34, -144); ctx.quadraticCurveTo(50, -152, 58, -138); ctx.quadraticCurveTo(58, -126, 42, -120); ctx.quadraticCurveTo(44, -60, 36, -20); ctx.quadraticCurveTo(32, 2, 10, 2); ctx.closePath(); FX.ink(ctx, FX.fade(ctx, -50, 0, 50, 0, ["#6a7ad0", "#98a8f4"]), 3.2, INK); ctx.beginPath(); ctx.moveTo(40, -112); ctx.quadraticCurveTo(40, -50, 28, -8); ctx.quadraticCurveTo(12, -40, 22, -108); ctx.closePath(); ctx.fillStyle = "#dce4ff"; ctx.fill();
+    for (const [fx, r] of [[-6, 0.3], [26, -0.5]]) { ctx.save(); ctx.translate(fx, -34); ctx.rotate(r + Math.sin(t * 4) * 0.12 - tilt); ctx.beginPath(); ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-18, 24, -10, 36); ctx.quadraticCurveTo(8, 30, 8, 0); ctx.closePath(); FX.ink(ctx, "#5a6ab8", 3, INK); ctx.restore(); }
+    FX.disc(ctx, 56, -142, 5.4); FX.ink(ctx, INK, 0); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); for (const k of [0, 5]) { ctx.moveTo(44, -130 + k); ctx.lineTo(62, -124 + k * 1.6); } ctx.stroke(); if (sad || (t % 3) < 0.12) { ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(22, -130); ctx.lineTo(32, -133); ctx.stroke(); } else { FX.disc(ctx, 28, -132, 5.6); ctx.fillStyle = INK; ctx.fill(); FX.disc(ctx, 30, -134, 2); ctx.fillStyle = "#fff"; ctx.fill(); } FX.poly(ctx, [-2, -100, 44, -92, 44, -84, 0, -90]); FX.ink(ctx, RED, 2.5, INK); FX.disc(ctx, 32, -84, 5); FX.ink(ctx, GOLD, 2, INK); ctx.restore();
+  }
+  function stool(ctx, x, y, w, h) { FX.shadow(ctx, x, y + 4, w * 0.7, 11, 0.3); FX.poly(ctx, [x - w * 0.4, y - h, x + w * 0.4, y - h, x + w * 0.56, y, x - w * 0.56, y]); FX.ink(ctx, "#2ca8b8", 3.2, INK); for (let i = 0; i < 3; i++) { const a = -0.4 + i * 0.32; FX.poly(ctx, [x + w * a, y - h, x + w * (a + 0.16), y - h, x + w * (a + 0.16) * 1.4, y, x + w * a * 1.4, y]); ctx.fillStyle = "#f6ecd8"; ctx.fill(); } FX.box(ctx, x - w * 0.48, y - h - 9, w * 0.96, 16, 7); FX.ink(ctx, GOLD, 3.2, INK); }
+  function seal(ctx, a, v) {
+    const S = D.seal, t = v.t, y = FLOOR - 60; if (M.hearts !== undefined && a.hearts < M.hearts) { gain(CX, y - 190, "Oops!", RED); M.drop = 1; } M.hearts = a.hearts; M.drop = Math.max(0, (M.drop || 0) - v.dt); const tilt = a.tilt * 0.5, danger = Math.abs(a.tilt) > 0.6; stool(ctx, CX, FLOOR, 150, 52); animal(ctx, CX, y, t, tilt, M.drop > 0);
+    const nx = CX + 56 * Math.cos(tilt) + 150 * Math.sin(tilt), ny = y - 150 * Math.cos(tilt) + 56 * Math.sin(tilt); if (M.drop > 0) { const q = 1 - M.drop; prop(ctx, nx + q * 160, ny - 30 - 160 * q + 460 * q * q, 30, RED, t * 9); } else prop(ctx, nx + a.tilt * 16, ny - 30, 30, RED, t * 1.4 + a.tilt * 4); CAST.person(ctx, CX - 230, FLOOR + 4, MASTER, { t, scale: 1.05, mood: danger ? "worried" : "smile", hands: [[-18, 22], danger ? [26, -22] : [28, -6]] });
+    const w = 320, x = CX - w / 2, gy = 474; FX.box(ctx, x, gy, w, 18, 9); FX.ink(ctx, FX.fade(ctx, x, 0, x + w, 0, [RED, "#ffd45a", "#6ae07a", "#6ae07a", "#ffd45a", RED]), 3, INK); const nX = CX + FX.clamp(a.tilt, -1, 1) * w / 2; FX.poly(ctx, [nX - 10, gy - 10, nX + 10, gy - 10, nX, gy + 9]); FX.ink(ctx, "#fff", 3, INK);
+    if (danger) { const k = a.tilt > 0 ? -1 : 1, ax = CX + k * 210, b = Math.sin(t * 12) * 6; FX.poly(ctx, [ax + k * (34 + b), gy + 9, ax + k * b, gy - 12, ax + k * b, gy + 30]); FX.ink(ctx, "#c8ff8a", 3, INK); } tip(ctx, danger ? `Lean ${a.tilt > 0 ? "left" : "right"}!` : "Left and right arrows keep the seal steady", danger ? "#ffb0a0" : "#fff"); for (let i = 0; i < S.hearts; i++) { const X = v.x + 38 + i * 36, Y = Math.max(0, v.y) + 132, on = i < a.hearts; ctx.beginPath(); ctx.moveTo(X, Y + 12); ctx.bezierCurveTo(X - 22, Y - 2, X - 10, Y - 17, X, Y - 5); ctx.bezierCurveTo(X + 10, Y - 17, X + 22, Y - 2, X, Y + 12); FX.ink(ctx, on ? RED : "rgba(30,14,50,.7)", 3, on ? INK : "#8a70a8"); } return `${Math.max(0, Math.ceil(a.timeLeft))} s left`;
   }
 
-  function drawShowCard(ctx, s, view, t) {
-    const C = root.GF_DATA.colors;
-    // ringmaster silhouette center stage
-    const cx = view.w / 2, gy = view.h * 0.8;
-    ctx.save(); ctx.translate(cx, gy);
-    // top hat
-    ctx.fillStyle = "#1c1226";
-    ctx.fillRect(-16, -view.h * 0.16, 32, view.h * 0.05);
-    ctx.fillRect(-22, -view.h * 0.115, 44, view.h * 0.015);
-    ctx.fillStyle = "#e8c96a"; ctx.fillRect(-16, -view.h * 0.125, 32, view.h * 0.012);
-    // body
-    ctx.fillStyle = "#5a1c3a";
-    ctx.beginPath(); ctx.moveTo(-14, 0); ctx.quadraticCurveTo(0, -view.h * 0.12, 14, 0); ctx.lineTo(18, view.h * 0.1); ctx.lineTo(-18, view.h * 0.1); ctx.closePath(); ctx.fill();
-    // head
-    ctx.fillStyle = "#f0c8a0"; ctx.beginPath(); ctx.arc(0, -view.h * 0.13, view.h * 0.035, 0, 7); ctx.fill();
-    // mustache
-    ctx.fillStyle = "#3a2a1a";
-    ctx.beginPath(); ctx.ellipse(-4, -view.h * 0.115, 5, 2.5, 0.3, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(4, -view.h * 0.115, 5, 2.5, -0.3, 0, 7); ctx.fill();
-    // whip arm
-    ctx.strokeStyle = "#8a6a30"; ctx.lineWidth = 3;
-    const wh = Math.sin(t * 2) * 8;
-    ctx.beginPath(); ctx.moveTo(14, -view.h * 0.05); ctx.quadraticCurveTo(34, -view.h * 0.02 + wh, 44, -view.h * 0.06 + wh); ctx.stroke();
-    ctx.restore();
-    FX.glow(ctx, cx, gy - view.h * 0.1, 60, "#e8c96a", 0.25);
-
-    ctx.fillStyle = C.ink; ctx.font = `bold ${Math.round(view.h * 0.065)}px 'Trebuchet MS', sans-serif`;
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("THE SHOW", view.w / 2, view.h * 0.3);
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(view.h * 0.03)}px 'Trebuchet MS', sans-serif`;
-    ctx.fillText("curtain up…", view.w / 2, view.h * 0.38);
-    ctx.fillStyle = "#50dcff";
-    ctx.font = `${Math.round(view.h * 0.024)}px 'Trebuchet MS', sans-serif`;
-    ctx.fillText("SPACE advances · keep the crowd happy", view.w / 2, view.h * 0.46);
-  }
-
-  /* ---------- acts ---------- */
-  function juggler(ctx, x, y, size, t) {
-    // small juggler figure
-    ctx.fillStyle = "rgba(0,0,0,.4)";
-    ctx.beginPath(); ctx.ellipse(x, y + 3, size * 0.5, size * 0.14, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = "#ff8a5a"; ctx.lineWidth = size * 0.12; ctx.lineCap = "round";
-    const st = Math.sin(t * 8) * size * 0.2;
-    ctx.beginPath(); ctx.moveTo(x - size * 0.16, y - size * 0.1); ctx.lineTo(x - size * 0.2 + st, y); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + size * 0.16, y - size * 0.1); ctx.lineTo(x + size * 0.2 - st, y); ctx.stroke();
-    ctx.fillStyle = "#ff8a5a";
-    ctx.beginPath(); ctx.moveTo(x - size * 0.22, y - size * 0.42); ctx.quadraticCurveTo(x, y - size * 0.62, x + size * 0.22, y - size * 0.42); ctx.lineTo(x + size * 0.18, y - size * 0.1); ctx.lineTo(x - size * 0.18, y - size * 0.1); ctx.closePath(); ctx.fill();
-    // arms up juggling
-    ctx.strokeStyle = "#ff8a5a"; ctx.lineWidth = size * 0.1;
-    ctx.beginPath(); ctx.moveTo(x - size * 0.18, y - size * 0.36); ctx.lineTo(x - size * 0.34, y - size * 0.6); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x + size * 0.18, y - size * 0.36); ctx.lineTo(x + size * 0.34, y - size * 0.6); ctx.stroke();
-    ctx.fillStyle = "#f0c8a0"; ctx.beginPath(); ctx.arc(x, y - size * 0.56, size * 0.14, 0, 7); ctx.fill();
-    ctx.fillStyle = "#e8c96a"; ctx.beginPath(); ctx.arc(x, y - size * 0.66, size * 0.16, Math.PI, 0); ctx.fill();
-    ctx.fillRect(x - size * 0.18, y - size * 0.67, size * 0.36, size * 0.05);
-  }
-
-  function drawJuggle(ctx, a, view, t) {
-    const C = root.GF_DATA.colors;
-    const groundY = view.h * 0.78, topY = view.h * 0.25;
-    // juggling pins mat
-    ctx.fillStyle = "rgba(232,201,106,0.08)";
-    ctx.beginPath(); ctx.ellipse(view.w / 2, groundY + 14, view.w * 0.16, view.h * 0.03, 0, 0, 7); ctx.fill();
-    // catch-height guide
-    ctx.strokeStyle = "rgba(232,201,106,.35)"; ctx.setLineDash([6, 6]);
-    ctx.beginPath(); ctx.moveTo(view.w * 0.15, view.h * 0.62); ctx.lineTo(view.w * 0.85, view.h * 0.62); ctx.stroke();
-    ctx.setLineDash([]);
-    for (const b of a.balls) {
-      const bx = view.w * (0.25 + b.x * 0.5);
-      const by = groundY - Math.min(6, b.y) / 6 * (groundY - topY);
-      if (b.state === "air") FX.glow(ctx, bx, by, 14, "#ff8a5a", 0.4);
-      ctx.fillStyle = b.state === "ground" ? C.bad : C.ball;
-      ctx.beginPath(); ctx.arc(bx, by, view.h * 0.028, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(0,0,0,.4)"; ctx.lineWidth = 2; ctx.stroke();
-      // pin stripe
-      ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(bx, by, view.h * 0.02, 0, Math.PI); ctx.stroke();
-    }
-    juggler(ctx, view.w * 0.5, groundY + view.h * 0.02, view.h * 0.16, t);
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(view.h * 0.026)}px 'Trebuchet MS', sans-serif`;
-    ctx.fillText("SPACE to catch & toss — don't drop!", view.w / 2, view.h * 0.9);
-  }
-
-  function drawTramp(ctx, a, view, t) {
-    const C = root.GF_DATA.colors, D = root.GF_DATA;
-    const groundY = view.h * 0.82;
-    // trampoline frame
-    ctx.strokeStyle = "#8a94a8"; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(view.w * 0.28, groundY); ctx.lineTo(view.w * 0.72, groundY); ctx.stroke();
-    // legs
-    ctx.strokeStyle = "#5a6478"; ctx.lineWidth = 5;
-    for (const lx of [0.3, 0.4, 0.5, 0.6, 0.7]) {
-      ctx.beginPath(); ctx.moveTo(view.w * lx, groundY); ctx.lineTo(view.w * (lx - 0.04), groundY + view.h * 0.06); ctx.stroke();
-    }
-    // mat with sag when performer lands
-    const sag = a.phase === "flight" ? 6 : 0;
-    ctx.strokeStyle = C.tramp; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(view.w * 0.3, groundY); ctx.quadraticCurveTo(view.w * 0.5, groundY + sag, view.w * 0.7, groundY); ctx.stroke();
-    // target band
-    const bandTop = view.h * 0.82 - (D.tramp.targetHi / 12) * view.h * 0.55;
-    const bandBot = view.h * 0.82 - (D.tramp.targetLo / 12) * view.h * 0.55;
-    ctx.fillStyle = "rgba(126,224,138,.18)";
-    ctx.fillRect(view.w * 0.3, bandTop, view.w * 0.4, bandBot - bandTop);
-    ctx.strokeStyle = C.good; ctx.setLineDash([4, 4]); ctx.lineWidth = 1.5;
-    ctx.strokeRect(view.w * 0.3, bandTop, view.w * 0.4, bandBot - bandTop); ctx.setLineDash([]);
-    // perfect zone
-    const pTop = view.h * 0.82 - (D.tramp.perfectHi / 12) * view.h * 0.55;
-    const pBot = view.h * 0.82 - (D.tramp.perfectLo / 12) * view.h * 0.55;
-    ctx.fillStyle = "rgba(255,215,94,0.15)";
-    ctx.fillRect(view.w * 0.3, pTop, view.w * 0.4, pBot - pTop);
-    // performer
-    const py = groundY - (a.y / 12) * view.h * 0.55;
-    ctx.fillStyle = "rgba(0,0,0,.35)";
-    ctx.beginPath(); ctx.ellipse(view.w * 0.5, groundY + 4, view.h * 0.04, view.h * 0.012, 0, 0, 7); ctx.fill();
-    ctx.save(); ctx.translate(view.w * 0.5, py);
-    if (a.phase === "flight") ctx.rotate(Math.sin(t * 10) * 0.3);
-    // body
-    ctx.fillStyle = C.ball;
-    ctx.beginPath(); ctx.ellipse(0, -view.h * 0.035, view.h * 0.032, view.h * 0.05, 0, 0, 7); ctx.fill();
-    // head
-    ctx.beginPath(); ctx.arc(0, -view.h * 0.095, view.h * 0.026, 0, 7); ctx.fill();
-    // limbs tucked
-    ctx.strokeStyle = C.ball; ctx.lineWidth = 6; ctx.lineCap = "round";
-    ctx.beginPath(); ctx.moveTo(-8, -view.h * 0.06); ctx.lineTo(-14, -view.h * 0.02); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(8, -view.h * 0.06); ctx.lineTo(14, -view.h * 0.02); ctx.stroke();
-    ctx.restore();
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(view.h * 0.026)}px 'Trebuchet MS', sans-serif`;
-    if (a.phase === "charging") {
-      const bw = view.w * 0.4, bx = view.w * 0.3, by = view.h * 0.9;
-      ctx.fillStyle = "#000"; ctx.fillRect(bx - 2, by - 2, bw + 4, view.h * 0.026);
-      const pg = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      pg.addColorStop(0, C.good); pg.addColorStop(0.75, "#ffd75e"); pg.addColorStop(1, C.bad);
-      ctx.fillStyle = pg; ctx.fillRect(bx, by, bw * Math.min(1, a.charge / 1.4), view.h * 0.022);
-      // target markers on bar
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(bx + bw * (D.tramp.targetLo / 12), by - 3, 2, view.h * 0.028);
-      ctx.fillRect(bx + bw * (D.tramp.targetHi / 12), by - 3, 2, view.h * 0.028);
-      ctx.fillText("RELEASE in the green band!", view.w / 2, view.h * 0.85);
-    } else {
-      ctx.fillText("hold SPACE to charge · release to bounce", view.w / 2, view.h * 0.88);
-    }
-  }
-
-  function drawRope(ctx, a, view, t) {
-    const C = root.GF_DATA.colors, D = root.GF_DATA;
-    const cx = view.w / 2, pivotY = view.h * 0.16, L = view.h * 0.5;
-    // truss + pivot
-    ctx.strokeStyle = "#5a6478"; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(cx - view.w * 0.2, pivotY - 20); ctx.lineTo(cx + view.w * 0.2, pivotY - 20); ctx.stroke();
-    ctx.fillStyle = "#8a94a8";
-    ctx.beginPath(); ctx.arc(cx, pivotY - 8, 6, 0, 7); ctx.fill();
-    if (a.phase === "swing" || a.phase === "next") {
-      const bx = cx + Math.sin(a.theta) * L, by = pivotY + Math.cos(a.theta) * L;
-      // rope
-      ctx.strokeStyle = C.rope; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.moveTo(cx, pivotY - 8); ctx.lineTo(bx, by); ctx.stroke();
-      // swing arc guide
-      ctx.strokeStyle = "rgba(216,228,205,.2)"; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
-      ctx.beginPath(); ctx.arc(cx, pivotY - 8, L, Math.PI * 0.3, Math.PI * 0.7); ctx.stroke(); ctx.setLineDash([]);
-      // performer at rope end
-      ctx.save(); ctx.translate(bx, by);
-      ctx.rotate(-a.theta * 0.8);
-      ctx.fillStyle = C.ball;
-      ctx.beginPath(); ctx.arc(0, -view.h * 0.03, view.h * 0.028, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(0, view.h * 0.015, view.h * 0.024, view.h * 0.045, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = C.ball; ctx.lineWidth = 5; ctx.lineCap = "round";
-      ctx.beginPath(); ctx.moveTo(-6, view.h * 0.03); ctx.lineTo(-12, view.h * 0.08); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(6, view.h * 0.03); ctx.lineTo(12, view.h * 0.08); ctx.stroke();
-      ctx.restore();
-      // speed indicator
-      const spd = Math.abs(a.omega) * L;
-      ctx.fillStyle = spd > 4 ? C.good : C.dim;
-      ctx.font = `${Math.round(view.h * 0.02)}px 'Trebuchet MS', sans-serif`;
-      ctx.fillText("SPEED " + spd.toFixed(1), cx, pivotY + L + view.h * 0.06);
-      ctx.fillStyle = C.dim; ctx.font = `${Math.round(view.h * 0.026)}px 'Trebuchet MS', sans-serif`;
-      ctx.fillText("hold SPACE to pump · release to let go", view.w / 2, view.h * 0.93);
-    } else {
-      // flight / landing / score
-      const groundY = view.h * 0.82;
-      const scale = view.w / 16;
-      const tx = cx + (D.rope.targetX - 8) * scale;
-      // target flag
-      ctx.strokeStyle = C.good; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(tx, groundY); ctx.lineTo(tx, groundY - view.h * 0.14); ctx.stroke();
-      const wave = Math.sin(t * 5) * 4;
-      ctx.fillStyle = C.good;
-      ctx.beginPath(); ctx.moveTo(tx, groundY - view.h * 0.14); ctx.lineTo(tx + 26, groundY - view.h * 0.13 + wave); ctx.lineTo(tx, groundY - view.h * 0.1); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = C.good; ctx.font = `${Math.round(view.h * 0.024)}px 'Trebuchet MS', sans-serif`;
-      ctx.fillText("TARGET " + D.rope.targetX, tx, groundY + view.h * 0.035);
-      if (a.landX != null) {
-        const lx = cx + (a.landX - 8) * scale;
-        ctx.strokeStyle = C.ball; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(lx, groundY); ctx.lineTo(lx, groundY - view.h * 0.1); ctx.stroke();
-        ctx.fillStyle = C.ink; ctx.font = `bold ${Math.round(view.h * 0.03)}px 'Trebuchet MS', sans-serif`;
-        ctx.fillText(`landed ${a.landX.toFixed(1)} — +${a.best || a.score}pts`, view.w / 2, view.h * 0.5);
-        // dust puff at landing
-        FX.glow(ctx, lx, groundY, 30, "#c8a86a", 0.4);
-      } else if (a.phase === "flight") {
-        // flying performer dot
-        const fx = cx + a.px * scale * 0.5, fy = groundY - 20 - Math.max(0, -a.py) * view.h * 0.05;
-        ctx.fillStyle = C.ball;
-        ctx.beginPath(); ctx.arc(fx, fy, view.h * 0.03, 0, 7); ctx.fill();
-      }
-    }
-  }
-
-  function drawSeal(ctx, a, view, t) {
-    const C = root.GF_DATA.colors, D = root.GF_DATA;
-    const cx = view.w / 2, cy = view.h * 0.52;
-    // spotlight on seal
-    FX.glow(ctx, cx, cy, view.w * 0.2, "#c9a0ff", 0.18);
-    // balance platform + tilt
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(a.tilt * 0.9);
-    // ball
-    const grad = ctx.createRadialGradient(-view.w * 0.02, -view.h * 0.02, 4, 0, 0, view.w * 0.08);
-    grad.addColorStop(0, "#e0c8ff"); grad.addColorStop(1, C.seal);
-    ctx.fillStyle = a.hearts <= 0 ? C.bad : grad;
-    ctx.beginPath(); ctx.ellipse(0, 0, view.w * 0.07, view.h * 0.05, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.lineWidth = 2; ctx.stroke();
-    // whiskers / face
-    ctx.strokeStyle = "rgba(60,30,90,0.6)"; ctx.lineWidth = 1.5;
-    for (const s of [-1, 1]) {
-      ctx.beginPath(); ctx.moveTo(s * view.w * 0.02, view.h * 0.01); ctx.lineTo(s * view.w * 0.06, view.h * 0.02); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(s * view.w * 0.02, view.h * 0.035); ctx.lineTo(s * view.w * 0.055, view.h * 0.045); ctx.stroke();
-    }
-    // eyes
-    ctx.fillStyle = "#fff";
-    ctx.beginPath(); ctx.arc(-view.w * 0.022, -view.h * 0.005, view.h * 0.014, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(view.w * 0.022, -view.h * 0.005, view.h * 0.014, 0, 7); ctx.fill();
-    ctx.fillStyle = "#2a1040";
-    const look = Math.sign(a.omega || 0) * 3;
-    ctx.beginPath(); ctx.arc(-view.w * 0.022 + look, -view.h * 0.005, view.h * 0.007, 0, 7); ctx.fill();
-    ctx.beginPath(); ctx.arc(view.w * 0.022 + look, -view.h * 0.005, view.h * 0.007, 0, 7); ctx.fill();
-    // nose
-    ctx.fillStyle = "#4a2a70";
-    ctx.beginPath(); ctx.arc(0, view.h * 0.015, view.h * 0.008, 0, 7); ctx.fill();
-    ctx.restore();
-    // platform
-    ctx.strokeStyle = C.dim; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.moveTo(cx - view.w * 0.32, cy + view.h * 0.2); ctx.lineTo(cx + view.w * 0.32, cy + view.h * 0.2); ctx.stroke();
-    // tilt gauge
-    const gw = view.w * 0.32, gx = cx - gw / 2, gy = view.h * 0.84;
-    ctx.fillStyle = "#000"; ctx.fillRect(gx - 2, gy - 2, gw + 4, view.h * 0.03);
-    const tx = gx + gw * (0.5 + a.tilt / 2 * 0.9);
-    ctx.fillStyle = Math.abs(a.tilt) > 0.7 ? C.bad : C.good;
-    ctx.fillRect(tx - 3, gy - 5, 6, view.h * 0.04);
-    ctx.strokeStyle = C.dim; ctx.lineWidth = 1.5; ctx.strokeRect(gx, gy, gw, view.h * 0.03);
-    // danger zone marks
-    ctx.fillStyle = "rgba(255,106,85,0.4)";
-    ctx.fillRect(gx, gy, gw * 0.08, view.h * 0.03); ctx.fillRect(gx + gw * 0.92, gy, gw * 0.08, view.h * 0.03);
-    ctx.fillStyle = C.dim; ctx.font = `${Math.round(view.h * 0.026)}px 'Trebuchet MS', sans-serif`;
-    ctx.fillText("← → to counter the pushes — don't fall!", view.w / 2, view.h * 0.94);
+  // ---------- frame ----------
+  function backdrop(ctx, v) { const t = v.t, low = v.w / v.h > 1.95; stage(ctx, v, CX, 0.5); const ox = low ? 345 : 300, f = FLOOR + 50; stool(ctx, CX + ox, f, 130, 40); animal(ctx, CX + ox, f - 48, t, Math.sin(t * 1.3) * 0.08); prop(ctx, CX + ox + 56 + Math.sin(t * 1.3) * 14, f - 228, 28, GOLD, t); CAST.person(ctx, CX - ox, f, MASTER, { t, scale: 1.55, mood: "smile", hands: [[-30, -18], [30 + Math.sin(t * 2) * 3, -14]] }); FX.vignette(ctx, 0.6, "#0c0418"); }
+  /** Draws one frame. `s` is the running show, or null on the title screen. */
+  function render(ctx, s) {
+    const v = FX.begin(ctx, VW, VH); if (!s) { seen = null; FX.clear(); backdrop(ctx, v); return; } if (seen !== s) { seen = s; act = null; FX.clear(); } const a = s.act; if (!a) { stage(ctx, v, CX, 1); FX.particles(ctx); FX.vignette(ctx, 0.55, "#0c0418"); return; } if (act !== a) { act = a; born = v.t; M = { score: a.score }; }
+    M.joy = Math.max(0, (M.joy || 0) - v.dt); if (a.score > M.score + 5) M.joy = 1.6; stage(ctx, v, a.def.id === "rope" && a.phase === "flight" ? FX.clamp(CX - 120 + a.px * 41, 200, 800) : CX, Math.min(1, 0.15 + M.joy)); const info = { juggle, tramp, rope, seal }[a.def.id](ctx, a, v); M.score = a.score; FX.particles(ctx); FX.vignette(ctx, 0.5, "#0c0418");
+    const age = v.t - born, x = v.x + 22, y = Math.max(0, v.y) + 74; say(ctx, `${NAMES[a.def.id]} · ${Math.round(a.score)} points`, x, y, { size: 25, color: GOLD, width: 7, align: "left" }); say(ctx, info, x, y + 28, { size: 17, align: "left" }); say(ctx, M.tip[0], CX, 513, { size: 21, color: M.tip[1] }); if (age < 1.7) { const q = FX.clamp(age * 5, 0, 1), o = FX.clamp((1.7 - age) * 4, 0, 1); ctx.save(); ctx.globalAlpha = o; ctx.translate(CX, 250); ctx.scale(2 - q, 2 - q); for (const [dx, c] of [[-5, RED], [5, CYAN]]) FX.text(ctx, NAMES[a.def.id], dx, 0, { font: FONT, size: 76, color: c, line: INK, width: 18 }); FX.text(ctx, NAMES[a.def.id], 0, 0, { font: FONT, size: 76, color: "#fff" }); say(ctx, `Act ${a.idx + 1} of ${D.acts.length}`, 0, -62, { size: 26, color: GOLD, width: 7 }); ctx.restore(); }
   }
 
   root.GF_RENDER = { render };

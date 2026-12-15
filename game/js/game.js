@@ -39,9 +39,9 @@
     });
     if (name === "end") {
       const rating = s ? s.rating : "BRONZE";
-      $("endTitle").textContent = "SHOW COMPLETE";
-      $("endText").textContent = `Final score ${s ? s.totalScore : 0} — the crowd gives you ${rating}.`;
-      $("endStats").textContent = s ? D.acts.map((d, i) => `${d.name}: ${s.acts[i].score | 0}`).join(" · ") : "";
+      $("endTitle").textContent = "Show complete!";
+      $("endText").textContent = `Final score ${s ? s.totalScore : 0}. The crowd gives you ${rating.toLowerCase()}.`;
+      $("endStats").textContent = s ? D.acts.map((d, i) => `${d.name[0] + d.name.slice(1).toLowerCase()}: ${s.acts[i].score | 0}`).join(" · ") : "";
       sfx.win();
     }
   }
@@ -89,19 +89,12 @@
     if (!s) return;
     const dots = D.acts.map((d, i) => i < s.actIdx ? "●" : i === s.actIdx ? "◐" : "○").join(" ");
     const el = $("actText"); if (el) el.textContent = dots;
-    const sc = $("scoreText"); if (sc) sc.textContent = "SCORE " + s.totalScore;
-    const cur = s.act ? ` · ${s.act.def.name}` : "";
-    const el2 = $("curText"); if (el2) el2.textContent = cur;
+    const sc = $("scoreText"); if (sc) sc.textContent = "Score " + s.totalScore;
   }
 
   function drawScene() {
-    const cv = $("scene"); if (!cv || !s) return;
-    const ctx = cv.getContext("2d");
-    const dpr = (typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1);
-    const view = { w: cv.clientWidth || 960, h: cv.clientHeight || 540 };
-    if (cv.width !== Math.round(view.w * dpr)) { cv.width = Math.round(view.w * dpr); cv.height = Math.round(view.h * dpr); }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    REN.render(ctx, s, view, performance.now() / 1000);
+    // no show on the title screen: the renderer then draws its own backdrop
+    REN.render($("scene").getContext("2d"), screen === "title" ? null : s);
   }
 
   function init() {
@@ -109,14 +102,14 @@
     window.addEventListener("keydown", (e) => {
       const k = e.key.toLowerCase(); keys[k] = true;
       if (k === " " || k === "spacebar") e.preventDefault();
-      if (k === "m") { muted = !muted; $("muteBtn").textContent = muted ? "MUTED" : "SOUND"; }
+      if (k === "m") { muted = !muted; $("muteBtn").textContent = muted ? "Sound off" : "Sound on"; }
     });
     window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
     $("btnNew").onclick = newShow;
     $("btnBegin").onclick = launch;
     $("btnAgain").onclick = newShow;
     $("btnTitle2").onclick = toTitle;
-    $("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "MUTED" : "SOUND"; };
+    $("muteBtn").onclick = () => { muted = !muted; $("muteBtn").textContent = muted ? "Sound off" : "Sound on"; };
     setScreen("title");
     requestAnimationFrame(frame);
   }
