@@ -8,6 +8,9 @@ Four circus skill acts, juggling, trampoline, rope swing and seal balance, drawn
 
 **Play it:** https://red-cyan-ringmaster.vercel.app
 
+
+![red-cyan-ringmaster Architecture](docs/architecture.svg)
+
 ## Features
 
   - *Juggling* (`JugglingBeam`) — 3-ball cascade, SPACE to catch & toss
